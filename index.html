@@ -37,7 +37,8 @@
         }
         .back-btn:hover { background: #eee; color: #333; }
         #result-area { display: none; text-align: center; }
-        textarea { width: 100%; height: 200px; margin: 15px 0; padding: 15px; border: 1px solid #ddd; border-radius: 10px; font-size: 0.85rem; background: #fafafa; resize: none; box-sizing: border-box; }
+        textarea { width: 100%; height: 150px; margin: 15px 0; padding: 15px; border: 1px solid #ddd; border-radius: 10px; font-size: 0.9rem; background: #fafafa; resize: none; box-sizing: border-box; font-family: inherit; }
+        #final-prompt { height: 200px; font-size: 0.8rem; }
         .btn-group { display: flex; flex-direction: column; gap: 10px; }
         .btn { padding: 15px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 1rem; text-decoration: none; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
         .copy-btn { background: var(--primary); color: white; }
@@ -52,7 +53,7 @@
         <div class="progress-bar"><div id="progress"></div></div>
         <div id="step-info" class="step-info">Initialisation...</div>
         <h2 id="question-text">Chargement...</h2>
-        <p class="instruction">Sélectionne tes choix par ordre de préférence (max 2).</p>
+        <p id="instruction-text" class="instruction">Sélectionne tes choix par ordre de préférence (max 2).</p>
         <div id="options-container" class="options"></div>
         <div class="controls">
             <button id="back-btn" class="back-btn">⬅ Retour</button>
@@ -62,7 +63,7 @@
 
     <div id="result-area">
         <h2>✨ Ton profil Ikigai est prêt</h2>
-        <p style="font-size: 0.9rem; color: #555;">Le prompt a été configuré pour inclure 50% de métiers traditionnels/réalistes.</p>
+        <p style="font-size: 0.9rem; color: #555;">Le prompt inclut maintenant ton projet personnel pour une analyse sur-mesure.</p>
         <textarea id="final-prompt" readonly></textarea>
         <div class="btn-group">
             <button class="btn copy-btn" id="btn-copy">1. 📋 Copier le profil</button>
@@ -93,7 +94,9 @@
         { s: "PROFESSION", q: "Ton moteur financier ?", o: ["Financer mes passions", "Récompenser mes années d'études", "Être payé pour être utile", "Gagner beaucoup et investir"] },
         { s: "PROFESSION", q: "Un secteur qui t'attire ?", o: ["Médias, Mode, Cinéma", "IA, Finance, Industrie", "Éducation, Santé, Social", "Commerce, Immobilier, Tech"] },
         { s: "PROFESSION", q: "L'argent est pour toi...", o: ["Une liberté de mouvement", "Une sécurité de vie", "Un moyen de partage", "Une preuve de succès"] },
-        { s: "PROFESSION", q: "Le critère non-négociable au travail ?", o: ["La créativité (pas de routine)", "La logique (pas de n'importe quoi)", "L'impact (être utile)", "L'évolution (ne pas stagner)"] }
+        { s: "PROFESSION", q: "Le critère non-négociable au travail ?", o: ["La créativité (pas de routine)", "La logique (pas de n'importe quoi)", "L'impact (être utile)", "L'évolution (ne pas stagner)"] },
+        // NOUVELLE QUESTION 21
+        { s: "PROJET", q: "As-tu une idée de métier ou un projet précis en tête ?", o: [], type: "text" }
     ];
 
     let current = 0;
@@ -104,6 +107,7 @@
     const uiResult = document.getElementById('result-area');
     const textQuestion = document.getElementById('question-text');
     const textStep = document.getElementById('step-info');
+    const textInstruction = document.getElementById('instruction-text');
     const containerOptions = document.getElementById('options-container');
     const progressBar = document.getElementById('progress');
     const nextBtn = document.getElementById('next-btn');
@@ -111,29 +115,49 @@
 
     function render() {
         if (current >= questions.length) { showFinal(); return; }
-        selectedForCurrent = allAnswers[current] ? [...allAnswers[current].choices] : [];
+        
         const q = questions[current];
-        textStep.innerText = `${q.s} — Question ${current + 1}/20`;
+        textStep.innerText = `${q.s} — Question ${current + 1}/${questions.length}`;
         textQuestion.innerText = q.q;
         progressBar.style.width = ((current / questions.length) * 100) + "%";
         backBtn.style.visibility = current === 0 ? "hidden" : "visible";
-        updateNextBtnVisibility();
+
         containerOptions.innerHTML = "";
-        q.o.forEach(opt => {
-            const btn = document.createElement('button');
-            btn.className = "option-btn";
-            btn.innerHTML = opt;
-            const rank = selectedForCurrent.indexOf(opt);
-            if (rank > -1) {
-                btn.classList.add('selected');
-                const badge = document.createElement('span');
-                badge.className = "rank-badge";
-                badge.innerText = rank + 1;
-                btn.appendChild(badge);
-            }
-            btn.onclick = () => toggleOption(btn, opt);
-            containerOptions.appendChild(btn);
-        });
+
+        if (q.type === "text") {
+            // Rendu pour la question 21 (Saisie libre)
+            textInstruction.innerText = "Optionnel : Saisis un métier ou un domaine qui t'attire pour affiner l'analyse.";
+            const textarea = document.createElement('textarea');
+            textarea.id = "custom-idea";
+            textarea.placeholder = "Ex: Devenir consultant en éco-conception, ouvrir une galerie d'art, travailler dans la cybersécurité...";
+            textarea.value = allAnswers[current] ? allAnswers[current].choices[0] : "";
+            containerOptions.appendChild(textarea);
+            
+            nextBtn.classList.add('visible'); // Toujours visible car optionnel
+            nextBtn.innerText = "Terminer le test 🏁";
+        } else {
+            // Rendu standard pour les questions 1 à 20
+            textInstruction.innerText = "Sélectionne tes choix par ordre de préférence (max 2).";
+            nextBtn.innerText = "Continuer ➔";
+            selectedForCurrent = allAnswers[current] ? [...allAnswers[current].choices] : [];
+            updateNextBtnVisibility();
+
+            q.o.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn";
+                btn.innerHTML = opt;
+                const rank = selectedForCurrent.indexOf(opt);
+                if (rank > -1) {
+                    btn.classList.add('selected');
+                    const badge = document.createElement('span');
+                    badge.className = "rank-badge";
+                    badge.innerText = rank + 1;
+                    btn.appendChild(badge);
+                }
+                btn.onclick = () => toggleOption(btn, opt);
+                containerOptions.appendChild(btn);
+            });
+        }
     }
 
     function toggleOption(btn, val) {
@@ -145,7 +169,9 @@
             selectedForCurrent.push(val);
             btn.classList.add('selected');
         }
-        document.querySelectorAll('.option-btn').forEach(b => {
+        
+        // Refresh badges
+        containerOptions.querySelectorAll('.option-btn').forEach(b => {
             const bVal = b.innerText.replace(/[12]/, '').trim();
             const rank = selectedForCurrent.indexOf(bVal);
             b.querySelectorAll('.rank-badge').forEach(bad => bad.remove());
@@ -165,7 +191,13 @@
     }
 
     nextBtn.onclick = () => {
-        allAnswers[current] = { question: questions[current].q, choices: [...selectedForCurrent] };
+        const q = questions[current];
+        if (q.type === "text") {
+            const val = document.getElementById('custom-idea').value;
+            allAnswers[current] = { question: q.q, choices: [val || "Aucun projet spécifique mentionné"] };
+        } else {
+            allAnswers[current] = { question: q.q, choices: [...selectedForCurrent] };
+        }
         current++;
         render();
     };
@@ -175,9 +207,29 @@
     function showFinal() {
         uiQuiz.style.display = "none";
         uiResult.style.display = "block";
-        let summary = allAnswers.map((a, i) => `Q${i+1}: ${a.question} | Prio 1: ${a.choices[0]}${a.choices[1] ? ' | Prio 2: '+a.choices[1] : ''}`).join('\n');
+        
+        let customProject = allAnswers[20].choices[0];
+        let quizAnswers = allAnswers.slice(0, 20);
+        
+        let summary = quizAnswers.map((a, i) => `Q${i+1}: ${a.question} | Prio 1: ${a.choices[0]}${a.choices[1] ? ' | Prio 2: '+a.choices[1] : ''}`).join('\n');
 
-        const promptTemplate = `Bonjour Gemini ! Voici mon profil Ikigai complet avec double choix priorisé : \n\n${summary}\n\nAnalyse mes réponses pour :\n1. Définir mon profil psychologique dominant.\n2. Identifier mon Ikigai central.\n3. ME PROPOSER 10 MÉTIERS CONCRETS en respectant strictement ce ratio : \n   - 5 métiers "Réalistes / Traditionnels" (métiers classiques du marché actuel).\n   - 5 métiers "Modernes / Innovants" (métiers de la tech, nouveaux usages, futuristes).\n4. Me donner un conseil pratique pour explorer l'une de ces voies dès maintenant.`;
+        const promptTemplate = `Bonjour Gemini ! Voici mon profil Ikigai complet basé sur 20 questions à choix multiples, suivi de mon projet personnel :
+
+--- RÉPONSES AU TEST ---
+${summary}
+
+--- MON PROJET ACTUEL / IDÉE ---
+"${customProject}"
+
+--- MISSION ---
+Analyse ces données pour :
+1. Définir mon profil psychologique dominant (forces et moteurs).
+2. Identifier mon Ikigai central (l'intersection de mes réponses et de mon projet).
+3. ÉVALUER MON PROJET : Dis-moi en quoi mon idée de métier ("${customProject}") est cohérente (ou non) avec mes réponses précédentes.
+4. ME PROPOSER 10 MÉTIERS CONCRETS (incluant mon projet s'il est pertinent) en respectant ce ratio :
+   - 5 métiers "Réalistes / Traditionnels" (marché classique).
+   - 5 métiers "Modernes / Innovants" (IA, tech, nouveaux usages).
+5. Un conseil pratique pour passer à l'action cette semaine.`;
         
         document.getElementById('final-prompt').value = promptTemplate;
     }
@@ -186,6 +238,7 @@
         document.getElementById('final-prompt').select();
         document.execCommand('copy');
         document.getElementById('copy-confirm').style.display = "block";
+        setTimeout(() => { document.getElementById('copy-confirm').style.display = "none"; }, 3000);
     };
 
     document.getElementById('btn-gemini').onclick = function() {
