@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Ikigai Avancé - Mix Métiers</title>
+    <style>
+        :root { --primary: #6c5ce7; --secondary: #a29bfe; --gemini: #4285f4; --bg: #f4f7f6; --text: #2d3436; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 20px; margin: 0; }
+        #app { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); max-width: 650px; width: 100%; margin-top: 10px; }
+        .progress-bar { height: 6px; background: #eee; border-radius: 3px; margin-bottom: 20px; }
+        #progress { height: 100%; background: var(--primary); width: 0%; transition: 0.4s; }
+        .step-info { font-size: 0.8rem; color: #666; font-weight: bold; text-transform: uppercase; }
+        h2 { font-size: 1.4rem; margin: 15px 0; min-height: 2.5em; line-height: 1.4; }
+        p.instruction { font-size: 0.9rem; color: #888; margin-bottom: 20px; }
+        .options { display: grid; gap: 12px; }
+        .option-btn { 
+            position: relative; padding: 18px; border: 2px solid #edeff2; border-radius: 12px; 
+            background: white; cursor: pointer; text-align: left; font-size: 1rem; transition: 0.2s; 
+        }
+        .option-btn:hover { border-color: var(--secondary); background: #f9f8ff; }
+        .option-btn.selected { border-color: var(--primary); background: #f4f2ff; font-weight: bold; }
+        .rank-badge {
+            position: absolute; right: 15px; top: 50%; transform: translateY(-50%);
+            background: var(--primary); color: white; width: 24px; height: 24px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem;
+        }
+        .controls { margin-top: 30px; display: flex; justify-content: space-between; align-items: center; }
+        .next-btn { 
+            background: var(--primary); color: white; border: none; padding: 12px 25px; 
+            border-radius: 10px; cursor: pointer; font-weight: bold; visibility: hidden;
+        }
+        .next-btn.visible { visibility: visible; }
+        .back-btn {
+            background: none; border: 1px solid #ccc; color: #777; padding: 10px 20px;
+            border-radius: 10px; cursor: pointer; font-size: 0.9rem; transition: 0.2s;
+        }
+        .back-btn:hover { background: #eee; color: #333; }
+        #result-area { display: none; text-align: center; }
+        textarea { width: 100%; height: 200px; margin: 15px 0; padding: 15px; border: 1px solid #ddd; border-radius: 10px; font-size: 0.85rem; background: #fafafa; resize: none; box-sizing: border-box; }
+        .btn-group { display: flex; flex-direction: column; gap: 10px; }
+        .btn { padding: 15px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 1rem; text-decoration: none; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+        .copy-btn { background: var(--primary); color: white; }
+        .gemini-btn { background: var(--gemini); color: white; }
+        .btn:hover { opacity: 0.9; transform: translateY(-2px); }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="quiz-ui">
+        <div class="progress-bar"><div id="progress"></div></div>
+        <div id="step-info" class="step-info">Initialisation...</div>
+        <h2 id="question-text">Chargement...</h2>
+        <p class="instruction">Sélectionne tes choix par ordre de préférence (max 2).</p>
+        <div id="options-container" class="options"></div>
+        <div class="controls">
+            <button id="back-btn" class="back-btn">⬅ Retour</button>
+            <button id="next-btn" class="next-btn">Continuer ➔</button>
+        </div>
+    </div>
+
+    <div id="result-area">
+        <h2>✨ Ton profil Ikigai est prêt</h2>
+        <p style="font-size: 0.9rem; color: #555;">Le prompt a été configuré pour inclure 50% de métiers traditionnels/réalistes.</p>
+        <textarea id="final-prompt" readonly></textarea>
+        <div class="btn-group">
+            <button class="btn copy-btn" id="btn-copy">1. 📋 Copier le profil</button>
+            <button class="btn gemini-btn" id="btn-gemini">2. 🚀 Envoyer à Gemini</button>
+        </div>
+        <p id="copy-confirm" style="display:none; color: green; font-weight: bold; margin-top:10px;">Texte copié !</p>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { s: "PASSION", q: "Comment préfères-tu passer ton temps libre ?", o: ["Créer (art, écriture, musique)", "Analyser (puzzles, stratégie, jeux)", "Aider (conseiller, écouter, soigner)", "Explorer (nature, voyages, tester)"] },
+        { s: "PASSION", q: "Quel contenu te captive le plus sur internet ?", o: ["Tutos créatifs / Art", "Documentaires / Tech / Science", "Psychologie / Sociologie", "Business / Entrepreneuriat"] },
+        { s: "PASSION", q: "Qu'est-ce qui te fait perdre la notion du temps ?", o: ["S'exprimer ou créer", "Résoudre un problème technique", "Avoir une discussion profonde", "Organiser un projet ou un voyage"] },
+        { s: "PASSION", q: "Ton rayon de bibliothèque favori ?", o: ["Arts & Fiction", "Sciences & Savoirs", "Bien-être & Société", "Management & Aventure"] },
+        { s: "PASSION", q: "Ton environnement de travail rêvé ?", o: ["Atelier créatif", "Bureau calme et moderne", "Lieu public / Social", "Partout (Nomade digital)"] },
+        { s: "TALENTS", q: "Quel compliment reçois-tu le plus souvent ?", o: ["Tu es très imaginatif", "Tu es très logique", "Tu es très empathique", "Tu es très efficace"] },
+        { s: "TALENTS", q: "Ta réaction naturelle face à un imprévu ?", o: ["L'improvisation originale", "L'analyse des causes", "L'écoute des émotions", "L'action immédiate"] },
+        { s: "TALENTS", q: "Dans un groupe, tu es celui/celle qui...", o: ["Apporte les idées folles", "Vérifie si c'est possible", "Gère l'ambiance et l'entente", "Prend les décisions finales"] },
+        { s: "TALENTS", q: "Quelle compétence est innée chez toi ?", o: ["Apprendre une langue ou un art", "Comprendre un système complexe", "Enseigner ou conseiller", "Vendre ou convaincre"] },
+        { s: "TALENTS", q: "Tes proches te sollicitent pour...", o: ["Un avis esthétique", "Un problème technique", "Un soutien moral", "Une organisation complexe"] },
+        { s: "MISSION", q: "Une cause mondiale qui te touche ?", o: ["Liberté de création / Culture", "Accès à la science / Vérité", "Lutte contre les précarités", "Écologie / Futur durable"] },
+        { s: "MISSION", q: "Selon toi, que manque-t-il au monde ?", o: ["De l'inspiration et du beau", "De la clarté et de la raison", "De la solidarité humaine", "Du leadership et des projets"] },
+        { s: "MISSION", q: "Quel héritage veux-tu laisser ?", o: ["Une œuvre marquante", "Une solution utile au quotidien", "Le souvenir d'avoir aidé", "Une structure qui perdure"] },
+        { s: "MISSION", q: "Le métier qui a le plus de sens ?", o: ["Designer / Architecte", "Chercheur / Ingénieur", "Enseignant / Médecin", "Entrepreneur / Manager"] },
+        { s: "MISSION", q: "Ta valeur la plus importante ?", o: ["L'originalité", "L'expertise", "L'empathie", "L'ambition"] },
+        { s: "PROFESSION", q: "Ton statut de rêve ?", o: ["Freelance / Indépendant", "Salarié expert", "Secteur social / Public", "Chef d'entreprise"] },
+        { s: "PROFESSION", q: "Ton moteur financier ?", o: ["Financer mes passions", "Récompenser mes années d'études", "Être payé pour être utile", "Gagner beaucoup et investir"] },
+        { s: "PROFESSION", q: "Un secteur qui t'attire ?", o: ["Médias, Mode, Cinéma", "IA, Finance, Industrie", "Éducation, Santé, Social", "Commerce, Immobilier, Tech"] },
+        { s: "PROFESSION", q: "L'argent est pour toi...", o: ["Une liberté de mouvement", "Une sécurité de vie", "Un moyen de partage", "Une preuve de succès"] },
+        { s: "PROFESSION", q: "Le critère non-négociable au travail ?", o: ["La créativité (pas de routine)", "La logique (pas de n'importe quoi)", "L'impact (être utile)", "L'évolution (ne pas stagner)"] }
+    ];
+
+    let current = 0;
+    let selectedForCurrent = [];
+    let allAnswers = [];
+
+    const uiQuiz = document.getElementById('quiz-ui');
+    const uiResult = document.getElementById('result-area');
+    const textQuestion = document.getElementById('question-text');
+    const textStep = document.getElementById('step-info');
+    const containerOptions = document.getElementById('options-container');
+    const progressBar = document.getElementById('progress');
+    const nextBtn = document.getElementById('next-btn');
+    const backBtn = document.getElementById('back-btn');
+
+    function render() {
+        if (current >= questions.length) { showFinal(); return; }
+        selectedForCurrent = allAnswers[current] ? [...allAnswers[current].choices] : [];
+        const q = questions[current];
+        textStep.innerText = `${q.s} — Question ${current + 1}/20`;
+        textQuestion.innerText = q.q;
+        progressBar.style.width = ((current / questions.length) * 100) + "%";
+        backBtn.style.visibility = current === 0 ? "hidden" : "visible";
+        updateNextBtnVisibility();
+        containerOptions.innerHTML = "";
+        q.o.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = "option-btn";
+            btn.innerHTML = opt;
+            const rank = selectedForCurrent.indexOf(opt);
+            if (rank > -1) {
+                btn.classList.add('selected');
+                const badge = document.createElement('span');
+                badge.className = "rank-badge";
+                badge.innerText = rank + 1;
+                btn.appendChild(badge);
+            }
+            btn.onclick = () => toggleOption(btn, opt);
+            containerOptions.appendChild(btn);
+        });
+    }
+
+    function toggleOption(btn, val) {
+        const index = selectedForCurrent.indexOf(val);
+        if (index > -1) {
+            selectedForCurrent.splice(index, 1);
+            btn.classList.remove('selected');
+        } else if (selectedForCurrent.length < 2) {
+            selectedForCurrent.push(val);
+            btn.classList.add('selected');
+        }
+        document.querySelectorAll('.option-btn').forEach(b => {
+            const bVal = b.innerText.replace(/[12]/, '').trim();
+            const rank = selectedForCurrent.indexOf(bVal);
+            b.querySelectorAll('.rank-badge').forEach(bad => bad.remove());
+            if (rank > -1) {
+                const badge = document.createElement('span');
+                badge.className = "rank-badge";
+                badge.innerText = rank + 1;
+                b.appendChild(badge);
+            }
+        });
+        updateNextBtnVisibility();
+    }
+
+    function updateNextBtnVisibility() {
+        if (selectedForCurrent.length > 0) nextBtn.classList.add('visible');
+        else nextBtn.classList.remove('visible');
+    }
+
+    nextBtn.onclick = () => {
+        allAnswers[current] = { question: questions[current].q, choices: [...selectedForCurrent] };
+        current++;
+        render();
+    };
+
+    backBtn.onclick = () => { if (current > 0) { current--; render(); } };
+
+    function showFinal() {
+        uiQuiz.style.display = "none";
+        uiResult.style.display = "block";
+        let summary = allAnswers.map((a, i) => `Q${i+1}: ${a.question} | Prio 1: ${a.choices[0]}${a.choices[1] ? ' | Prio 2: '+a.choices[1] : ''}`).join('\n');
+
+        const promptTemplate = `Bonjour Gemini ! Voici mon profil Ikigai complet avec double choix priorisé : \n\n${summary}\n\nAnalyse mes réponses pour :\n1. Définir mon profil psychologique dominant.\n2. Identifier mon Ikigai central.\n3. ME PROPOSER 10 MÉTIERS CONCRETS en respectant strictement ce ratio : \n   - 5 métiers "Réalistes / Traditionnels" (métiers classiques du marché actuel).\n   - 5 métiers "Modernes / Innovants" (métiers de la tech, nouveaux usages, futuristes).\n4. Me donner un conseil pratique pour explorer l'une de ces voies dès maintenant.`;
+        
+        document.getElementById('final-prompt').value = promptTemplate;
+    }
+
+    document.getElementById('btn-copy').onclick = function() {
+        document.getElementById('final-prompt').select();
+        document.execCommand('copy');
+        document.getElementById('copy-confirm').style.display = "block";
+    };
+
+    document.getElementById('btn-gemini').onclick = function() {
+        window.open('https://gemini.google.com/', '_blank');
+    };
+
+    render();
+</script>
+</body>
+</html>
